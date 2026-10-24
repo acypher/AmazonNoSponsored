@@ -18,6 +18,7 @@ After code changes, click the extension's reload icon in `chrome://extensions` a
   "Picks from Amazon Influencers", "Shop … by type") — the whole row, header included
 - Sponsored video ads and brand banners (top, middle, "Brands related to your search")
 - Ads in the left rail and below the results
+- The "Shop Haul" promotional section, including its heading and carousel
 
 Everything is hidden with CSS (`display: none`), not removed, so Amazon's own page scripts
 and other extensions (e.g. *Amazon Sort by Price per Count / Ounce*) keep working.
@@ -31,6 +32,9 @@ a title with `aria-label="Sponsored Ad - …"`, or an `aria-label` mentioning
 "Sponsored information" / "on Sponsored ad". As a fallback (for brand banners Amazon renders
 client-side with hashed class names), a row containing an element whose entire text is
 "Sponsored" is hidden too.
+
+Haul carousels are identified by `cel_widget_id` starting with
+`MAIN-HAUL_ASIN_RECOMMENDATION-` and their entire result row is hidden.
 
 These markers were surveyed on six searches in Oct 2026; none appeared on an organic result.
 If Amazon changes its markup and ads reappear, update `MARKERS` in `src/rules.js`.

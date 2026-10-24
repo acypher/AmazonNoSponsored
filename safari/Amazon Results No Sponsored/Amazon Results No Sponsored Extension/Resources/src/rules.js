@@ -9,8 +9,9 @@
 (() => {
   'use strict';
 
-  // Elements that only ever appear inside an ad.
+  // Elements that only ever appear inside an ad or a Haul promotional section.
   const MARKERS = [
+    '[cel_widget_id^="MAIN-HAUL_ASIN_RECOMMENDATION-"]', // entire "Shop Haul" carousel
     '.puis-sponsored-label-text',           // "Sponsored" on product cards and video ads
     '.s-widget-sponsored-label-text',       // "Sponsored" in carousel headers ("Customers frequently viewed")
     '.puis-label-popover',                  // the Sponsored-info popover link on product cards

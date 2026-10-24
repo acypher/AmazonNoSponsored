@@ -30,6 +30,12 @@ const ROWS = {
   footerBrands: `<div class="s-result-item s-widget AdHolder s-flex-full-width"><span>Brands related to your search</span></div>`,
   resultsHeader: `<div class="s-result-item s-flex-full-width" cel_widget_id="MAIN-MESSAGING-0"><h2>Results</h2><span>Check each product page for other buying options.</span></div>`,
   relatedSearches: `<div class="s-result-item s-widget"><span>Related searches</span><a>luxardo cherries for old fashioned</a></div>`,
+  haul: `<div class="a-section a-spacing-none s-result-item s-flex-full-width s-widget s-widget-spacing-large">
+      <div cel_widget_id="MAIN-HAUL_ASIN_RECOMMENDATION-19" class="s-widget-container haul-asin-recommendation-styled-widget-container-override">
+      <h2>Crazy-good finds</h2><h3>Shop crazy low prices on Amazon Haul</h3>
+      <a href="/haul/store">Shop Haul &gt;</a><div>Magnetic Door Stop $5.98</div></div></div>`,
+  organicHaulTitle: `<div data-component-type="s-search-result" class="s-result-item s-asin" data-asin="B0Z">
+      <h2><span>Shop Haul: A Shopping Journal</span></h2></div>`,
   // A product whose title merely mentions the word is not an ad.
   titleMentionsWord: `<div data-component-type="s-search-result" class="s-result-item s-asin" data-asin="B0Y">
       <h2 aria-label="Sponsored by Nobody: A Novel"><span>Sponsored by Nobody: A Novel</span></h2></div>`,
@@ -45,16 +51,28 @@ function page() {
 test('hides every kind of sponsored row', () => {
   const hidden = NSP.sponsoredRows(page()).map((r) => r.getAttribute('data-k')).sort();
   assert.deepStrictEqual(hidden, [
-    'brandBanner', 'brandBannerTextOnly', 'carousel', 'footerBrands', 'shoppingAdviser',
+    'brandBanner', 'brandBannerTextOnly', 'carousel', 'footerBrands', 'haul', 'shoppingAdviser',
     'sponsoredCard', 'sponsoredCardNoAdHolder', 'video',
   ]);
 });
 
 test('organic results and page furniture stay', () => {
   const doc = page();
-  for (const k of ['organic', 'organicBestSeller', 'resultsHeader', 'relatedSearches', 'titleMentionsWord', 'scriptMentionsWord']) {
+  for (const k of ['organic', 'organicBestSeller', 'organicHaulTitle', 'resultsHeader', 'relatedSearches', 'titleMentionsWord', 'scriptMentionsWord']) {
     assert.strictEqual(NSP.isSponsoredRow(doc.querySelector(`[data-k="${k}"]`)), false, k);
   }
+});
+
+test('Haul marker hides the whole carousel through CSS, including later rows', () => {
+  const doc = page();
+  const selector = `${NSP.ROW}:has([cel_widget_id^="MAIN-HAUL_ASIN_RECOMMENDATION-"])`;
+  assert.ok(NSP.buildCss().includes(`${NSP.ROW}:has(${NSP.MARKERS.join(', ')})`));
+  assert.deepStrictEqual([...doc.querySelectorAll(selector)].map(r => r.getAttribute('data-k')), ['haul']);
+  const later = doc.querySelector('[data-k="haul"]').cloneNode(true);
+  later.querySelector('[cel_widget_id]').setAttribute('cel_widget_id', 'MAIN-HAUL_ASIN_RECOMMENDATION-42');
+  doc.querySelector('.s-main-slot').appendChild(later);
+  assert.strictEqual(doc.querySelectorAll(selector).length, 2);
+  assert.ok(NSP.sponsoredRows(doc).includes(later));
 });
 
 test('stylesheet hides marker rows, AdHolder anywhere in #search, and tagged rows', () => {
