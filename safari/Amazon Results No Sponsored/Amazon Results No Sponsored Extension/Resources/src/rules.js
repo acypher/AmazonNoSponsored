@@ -1,64 +1,107 @@
-/*
- * What counts as "sponsored" on an Amazon search-results page.
- * Pure logic (no chrome.* APIs) so it can be tested in Node with a DOM shim.
- *
- * Markers were surveyed on amazon.com in Oct 2026 (luxardo cherries, paper towels,
- * wireless headphones, dog food, olive oil, batteries aa); none of them appeared on any
- * organic result card.
- */
+/* Product-level sponsored deduplication. Unknown identities stay visible. */
 (() => {
   'use strict';
-
-  // Elements that only ever appear inside an ad or a Haul promotional section.
   const MARKERS = [
-    '[cel_widget_id^="MAIN-HAUL_ASIN_RECOMMENDATION-"]', // entire "Shop Haul" carousel
-    '.puis-sponsored-label-text',           // "Sponsored" on product cards and video ads
-    '.s-widget-sponsored-label-text',       // "Sponsored" in carousel headers ("Customers frequently viewed")
-    '.puis-label-popover',                  // the Sponsored-info popover link on product cards
-    '[aria-label^="Sponsored Ad -"]',       // titles of sponsored products, incl. inside carousels
-    '[aria-label*="Sponsored information"]',// "View Sponsored information or leave ad feedback"
-    '[aria-label*="on Sponsored ad"]',      // "Leave feedback on Sponsored ad" (brand banners)
+    '.puis-sponsored-label-text', '.s-widget-sponsored-label-text', '.puis-label-popover',
+    '[aria-label^="Sponsored Ad -"]', '[aria-label*="Sponsored information"]',
+    '[aria-label*="on Sponsored ad"]',
   ];
-
-  // Top-level rows of the results list. Hiding the whole row removes a sponsored carousel,
-  // brand banner or video block along with its header instead of leaving an empty frame.
   const ROW = '.s-main-slot > div';
-
+  const HAUL = '[cel_widget_id^="MAIN-HAUL_ASIN_RECOMMENDATION-"]';
+  const PRODUCT = '[data-component-type="s-search-result"]';
+  const BOUNDARY = '.a-carousel-card, [role="listitem"], li, [data-asin]:not([data-asin=""])';
   function buildCss() {
-    const has = MARKERS.join(', ');
-    return [
-      // Amazon's own ad wrapper class: sponsored cards, top/bottom brand banners, left-rail ads.
-      '#search .AdHolder',
-      `${ROW}:has(${has})`,
-      `[data-nsp-hidden]`,
-    ].join(',\n') + ' {\n  display: none !important;\n}\n';
+    // Product decisions require the organic results; never blanket-hide ad markers.
+    return `[data-nsp-hidden], ${ROW}:has(${HAUL}) {\n  display: none !important;\n}\n`;
   }
-
-  const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE']);
-
-  // Fallback for ads whose markup doesn't carry any of the markers (e.g. brand banners that
-  // Amazon renders client-side with hashed class names): a leaf whose whole text is "Sponsored".
   function hasSponsoredText(el) {
-    for (const e of el.querySelectorAll('span, a, div, p, h2, h3, h4')) {
-      if (e.childElementCount !== 0) continue;
-      if (SKIP.has(e.parentElement && e.parentElement.tagName)) continue;
-      if (/^\s*Sponsored\s*$/.test(e.textContent)) return true;
-    }
-    return false;
+    return [...el.querySelectorAll('span, a, div, p, h2, h3, h4')].some(e =>
+      !e.childElementCount && /^\s*Sponsored\s*$/.test(e.textContent));
   }
-
   function isSponsoredRow(row) {
-    if (row.classList.contains('AdHolder')) return true;
-    if (row.querySelector(MARKERS.join(', '))) return true;
-    return hasSponsoredText(row);
+    return row.classList.contains('AdHolder') || row.matches(MARKERS.join(', ')) ||
+      !!row.querySelector(MARKERS.join(', ')) || hasSponsoredText(row);
   }
-
-  /** Rows of the results list that are ads. */
   function sponsoredRows(doc) {
     return [...doc.querySelectorAll(ROW)].filter(isSponsoredRow);
   }
-
-  const api = { MARKERS, ROW, buildCss, isSponsoredRow, sponsoredRows, hasSponsoredText };
+  const validAsin = value => /^[A-Z0-9]{10}$/i.test(value || '') ? value.toUpperCase() : null;
+  function linkAsin(href, depth = 0) {
+    if (!href || depth > 2) return null;
+    try {
+      const url = new URL(href, 'https://www.amazon.com');
+      if (!/(^|\.)amazon\.com$/i.test(url.hostname)) return null;
+      const id = url.pathname.match(/\/(?:dp|gp\/product|gp\/aw\/d)\/([A-Z0-9]{10})(?:[/?]|$)/i);
+      if (id) return id[1].toUpperCase();
+      return linkAsin(url.searchParams.get('url'), depth + 1);
+    } catch { return null; }
+  }
+  function productIds(root) {
+    // A product card's own ID wins over recommendation/accessory links inside it.
+    const own = validAsin(root.getAttribute('data-asin'));
+    if (own) return new Set([own]);
+    const ids = new Set();
+    for (const el of root.querySelectorAll('[data-asin]')) {
+      const id = validAsin(el.getAttribute('data-asin'));
+      if (id) ids.add(id);
+    }
+    if (ids.size) return ids;
+    const links = [...root.querySelectorAll('a[href]')];
+    if (root.matches('a[href]')) links.push(root);
+    for (const link of links) {
+      const id = linkAsin(link.getAttribute('href'));
+      if (id) ids.add(id);
+    }
+    return ids;
+  }
+  function productEntries(row) {
+    if (row.matches(PRODUCT)) return [row];
+    const candidates = new Set(row.querySelectorAll(BOUNDARY));
+    for (const link of row.querySelectorAll('a[href]')) {
+      if (!linkAsin(link.getAttribute('href'))) continue;
+      const container = link.closest(BOUNDARY);
+      // With no reliable boundary, treat the whole section as one group.
+      candidates.add(container && row.contains(container) ? container : row);
+    }
+    return [...candidates].filter(el => ![...candidates].some(other => other !== el && other.contains(el)));
+  }
+  function hiddenProducts(doc) {
+    const rows = [...doc.querySelectorAll(ROW)];
+    const organic = new Set();
+    for (const row of rows) {
+      if (!row.matches(PRODUCT) || isSponsoredRow(row) || row.querySelector(HAUL)) continue;
+      for (const id of productIds(row)) organic.add(id);
+    }
+    const hidden = new Set();
+    const retained = new Set();
+    for (const row of rows) {
+      if (row.matches(HAUL) || row.querySelector(HAUL)) { hidden.add(row); continue; }
+      if (!isSponsoredRow(row)) continue;
+      const entries = productEntries(row);
+      for (const entry of entries) {
+        const ids = productIds(entry);
+        if (ids.size && [...ids].every(id => organic.has(id))) hidden.add(entry);
+      }
+      if (entries.length && entries.every(entry => hidden.has(entry))) hidden.add(row);
+      else retained.add(row); // preserves the original Sponsored disclosure and controls
+    }
+    return { hidden, retained };
+  }
+  function reconcile(doc) {
+    const { hidden, retained } = hiddenProducts(doc);
+    let changed = false;
+    for (const [attr, desired] of [['data-nsp-hidden', hidden], ['data-nsp-retained', retained]]) {
+      for (const el of doc.querySelectorAll(`[${attr}]`)) {
+        if (!desired.has(el)) { el.removeAttribute(attr); changed = true; }
+      }
+      for (const el of desired) {
+        if (!el.hasAttribute(attr)) { el.setAttribute(attr, ''); changed = true; }
+      }
+    }
+    return changed;
+  }
+  const api = { MARKERS, ROW, HAUL, buildCss, isSponsoredRow, sponsoredRows,
+    hasSponsoredText, linkAsin, productIds, productEntries, hiddenProducts, reconcile };
   globalThis.NSP = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

@@ -1,85 +1,100 @@
-// Fixtures are trimmed copies of the markup amazon.com served in Oct 2026.
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { parseHTML } = require('linkedom');
 const NSP = require('../src/rules.js');
+const A = 'B000000001', B = 'B000000002', C = 'B000000003';
+const card = (id, ad = false) => `<div data-component-type="s-search-result" data-asin="${id}" class="${ad ? 'AdHolder' : ''}"><h2>Product ${id}</h2>${ad ? '<span>Sponsored</span>' : ''}</div>`;
+const tile = (id, extra = '') => `<li class="a-carousel-card"><div data-asin="${id}"><a href="/dp/${id}">Product</a></div>${extra}</li>`;
+const section = tiles => `<div class="AdHolder"><h2>Brand collection</h2><span class="s-widget-sponsored-label-text">Sponsored</span><ul>${tiles}</ul></div>`;
+const page = html => parseHTML(`<html><body><div id="search"><div class="s-main-slot">${html}</div></div></body></html>`).document;
+const hidden = doc => [...doc.querySelectorAll('[data-nsp-hidden]')];
 
-const ROWS = {
-  organic: `<div data-component-type="s-search-result" class="s-result-item s-asin" data-asin="B001N0UIWQ">
-      <h2 aria-label="luxardo The Original Maraschino Cherries"><span>luxardo | The Original Maraschino Cherries</span></h2>
-      <span class="a-badge-text">Overall Pick</span></div>`,
-  organicBestSeller: `<div data-component-type="s-search-result" class="s-result-item s-asin" data-asin="B07YSY6NN5">
-      <span class="a-badge-text">Best Seller</span><h2><span>PENINSULA PREMIUM Cocktail Cherries</span></h2></div>`,
-  sponsoredCard: `<div data-component-type="s-search-result" class="s-result-item s-asin AdHolder" data-asin="B0CYP1ZS3K">
-      <span class="puis-label-popover-default"><span class="a-color-secondary">Sponsored</span></span>
-      <h2 aria-label="Sponsored Ad - luxardo Gourmet Cocktail Maraschino Cherries"><span>Gourmet Cocktail Maraschino Cherries</span></h2></div>`,
-  sponsoredCardNoAdHolder: `<div data-component-type="s-search-result" class="s-result-item s-asin" data-asin="B0X">
-      <a class="puis-label-popover" aria-label="View Sponsored information or leave ad feedback"><span>Sponsored</span></a></div>`,
-  carousel: `<div class="s-result-item s-widget"><div cel_widget_id="MAIN-FEATURED_ASINS_LIST-30">
-      <span>Customers frequently viewed</span>
-      <a class="a-link-normal aok-inline-block s-widget-sponsored-label-text" aria-label="View Sponsored information or leave ad feedback">Sponsored</a></div></div>`,
-  shoppingAdviser: `<div class="s-result-item s-widget"><div cel_widget_id="MAIN-SHOPPING_ADVISER-11">
-      <span>Shop dog food by type</span><h2 aria-label="Sponsored Ad - Open Farm RawMix Dry Dog Food"><span>Open Farm</span></h2></div></div>`,
-  video: `<div class="s-result-item s-widget"><div cel_widget_id="MAIN-VIDEO_SINGLE_PRODUCT-28">
-      <div class="puis-sponsored-label-text"><span class="a-size-mini a-color-secondary">Sponsored</span></div></div></div>`,
-  brandBanner: `<div class="s-result-item s-flex-full-width s-widget">
-      <div class="_c2Itd_adFeedback_2qi7N"><a class="_c2Itd_ad-feedback-primary-link_2bIZi" aria-label="Leave feedback on Sponsored ad">
-      <span class="_c2Itd_ad-feedback-text-desktop_q3xp_">Sponsored</span></a></div><span>FILTHY® premium black cherries</span></div>`,
-  brandBannerTextOnly: `<div class="s-result-item s-flex-full-width s-widget">
-      <span>FILTHY® premium black cherries</span><span class="_x_label">Sponsored</span></div>`,
-  footerBrands: `<div class="s-result-item s-widget AdHolder s-flex-full-width"><span>Brands related to your search</span></div>`,
-  resultsHeader: `<div class="s-result-item s-flex-full-width" cel_widget_id="MAIN-MESSAGING-0"><h2>Results</h2><span>Check each product page for other buying options.</span></div>`,
-  relatedSearches: `<div class="s-result-item s-widget"><span>Related searches</span><a>luxardo cherries for old fashioned</a></div>`,
-  haul: `<div class="a-section a-spacing-none s-result-item s-flex-full-width s-widget s-widget-spacing-large">
-      <div cel_widget_id="MAIN-HAUL_ASIN_RECOMMENDATION-19" class="s-widget-container haul-asin-recommendation-styled-widget-container-override">
-      <h2>Crazy-good finds</h2><h3>Shop crazy low prices on Amazon Haul</h3>
-      <a href="/haul/store">Shop Haul &gt;</a><div>Magnetic Door Stop $5.98</div></div></div>`,
-  organicHaulTitle: `<div data-component-type="s-search-result" class="s-result-item s-asin" data-asin="B0Z">
-      <h2><span>Shop Haul: A Shopping Journal</span></h2></div>`,
-  // A product whose title merely mentions the word is not an ad.
-  titleMentionsWord: `<div data-component-type="s-search-result" class="s-result-item s-asin" data-asin="B0Y">
-      <h2 aria-label="Sponsored by Nobody: A Novel"><span>Sponsored by Nobody: A Novel</span></h2></div>`,
-  scriptMentionsWord: `<div class="s-result-item"><script>var x = "Sponsored";</script><span>Pagination</span></div>`,
-};
-
-function page() {
-  const html = `<html><body><div id="search"><div class="s-main-slot">${Object.entries(ROWS)
-    .map(([k, v]) => v.replace(/^<div/, `<div data-k="${k}"`)).join('')}</div></div></body></html>`;
-  return parseHTML(html).document;
-}
-
-test('hides every kind of sponsored row', () => {
-  const hidden = NSP.sponsoredRows(page()).map((r) => r.getAttribute('data-k')).sort();
-  assert.deepStrictEqual(hidden, [
-    'brandBanner', 'brandBannerTextOnly', 'carousel', 'footerBrands', 'haul', 'shoppingAdviser',
-    'sponsoredCard', 'sponsoredCardNoAdHolder', 'video',
-  ]);
+test('unique sponsored products stay, exact organic duplicates hide, Sponsored text stays intact', () => {
+  const doc = page(card(A) + card(A, true) + card(B, true));
+  NSP.reconcile(doc);
+  const rows = doc.querySelector('.s-main-slot').children;
+  assert.deepEqual(hidden(doc), [rows[1]]);
+  assert.ok(rows[2].hasAttribute('data-nsp-retained'));
+  assert.match(rows[2].textContent, /Sponsored/);
 });
 
-test('organic results and page furniture stay', () => {
-  const doc = page();
-  for (const k of ['organic', 'organicBestSeller', 'organicHaulTitle', 'resultsHeader', 'relatedSearches', 'titleMentionsWord', 'scriptMentionsWord']) {
-    assert.strictEqual(NSP.isSponsoredRow(doc.querySelector(`[data-k="${k}"]`)), false, k);
-  }
+test('a sponsored section is not organic evidence for another sponsored product', () => {
+  const doc = page(card(A, true) + section(tile(A)));
+  NSP.reconcile(doc);
+  assert.equal(hidden(doc).length, 0);
 });
 
-test('Haul marker hides the whole carousel through CSS, including later rows', () => {
-  const doc = page();
-  const selector = `${NSP.ROW}:has([cel_widget_id^="MAIN-HAUL_ASIN_RECOMMENDATION-"])`;
-  assert.ok(NSP.buildCss().includes(`${NSP.ROW}:has(${NSP.MARKERS.join(', ')})`));
-  assert.deepStrictEqual([...doc.querySelectorAll(selector)].map(r => r.getAttribute('data-k')), ['haul']);
-  const later = doc.querySelector('[data-k="haul"]').cloneNode(true);
-  later.querySelector('[cel_widget_id]').setAttribute('cel_widget_id', 'MAIN-HAUL_ASIN_RECOMMENDATION-42');
-  doc.querySelector('.s-main-slot').appendChild(later);
-  assert.strictEqual(doc.querySelectorAll(selector).length, 2);
-  assert.ok(NSP.sponsoredRows(doc).includes(later));
+test('mixed carousel hides duplicate entry only, keeping shared disclosure and unique and unknown entries', () => {
+  const doc = page(card(A) + section(tile(A) + tile(B) + '<li class="a-carousel-card">Unloaded product</li>'));
+  NSP.reconcile(doc);
+  const ad = doc.querySelector('.AdHolder');
+  assert.deepEqual(hidden(doc), [ad.querySelector('li')]);
+  assert.ok(ad.hasAttribute('data-nsp-retained'));
+  assert.equal(ad.querySelector('.s-widget-sponsored-label-text').textContent, 'Sponsored');
+  assert.equal(ad.querySelectorAll('li').length, 3);
 });
 
-test('stylesheet hides marker rows, AdHolder anywhere in #search, and tagged rows', () => {
-  const css = NSP.buildCss();
-  assert.match(css, /#search \.AdHolder/);
-  assert.match(css, /\[data-nsp-hidden\]/);
-  for (const m of NSP.MARKERS) assert.ok(css.includes(m), m);
-  assert.match(css, /\.s-main-slot > div:has\(/);
-  assert.match(css, /display: none !important/);
+test('entire section hides only when all individual entries have organic matches', () => {
+  const doc = page(card(A) + card(B) + section(tile(A) + tile(B)));
+  NSP.reconcile(doc);
+  assert.ok(doc.querySelector('.AdHolder').hasAttribute('data-nsp-hidden'));
+  assert.equal(doc.querySelectorAll('[data-nsp-retained]').length, 0);
+});
+
+test('product links and encoded sponsored redirects identify entries without data-asin', () => {
+  const redirect = '/sspa/click?url=' + encodeURIComponent(`/Brand/dp/${A}/ref=ad`);
+  const doc = page(card(A) + section(`<li class="a-carousel-card"><a href="${redirect}">Product</a><a href="/dp/${A}">Image</a></li>${tile(B)}`));
+  NSP.reconcile(doc);
+  assert.equal(hidden(doc).length, 1);
+  assert.equal(hidden(doc)[0].tagName, 'LI');
+  assert.equal(NSP.linkAsin(`https://example.com/dp/${A}`), null);
+  assert.equal(NSP.linkAsin(`/gp/product/${B}`), B);
+});
+
+test('unknown IDs, banners and unbounded mixed product groups fail open', () => {
+  const doc = page(card(A) + '<div class="AdHolder"><span>Sponsored</span><a href="/dp/'+A+'">A</a><a href="/dp/'+B+'">B</a></div>' + section('<li class="a-carousel-card">Unknown</li>') + '<div class="AdHolder">Sponsored brand banner</div>');
+  NSP.reconcile(doc);
+  assert.equal(hidden(doc).length, 0);
+});
+
+test('reconcile restores products after organic removal or card reuse and handles late organic arrivals', () => {
+  const doc = page(card(A, true));
+  NSP.reconcile(doc);
+  const ad = doc.querySelector('.AdHolder');
+  assert.equal(hidden(doc).length, 0);
+  const slot = doc.querySelector('.s-main-slot');
+  slot.insertAdjacentHTML('beforeend', card(A));
+  NSP.reconcile(doc);
+  assert.ok(ad.hasAttribute('data-nsp-hidden'));
+  assert.equal(NSP.reconcile(doc), false);
+  slot.lastElementChild.remove();
+  NSP.reconcile(doc);
+  assert.equal(hidden(doc).length, 0);
+  slot.insertAdjacentHTML('beforeend', card(A));
+  ad.setAttribute('data-asin', C);
+  NSP.reconcile(doc);
+  assert.equal(hidden(doc).length, 0);
+});
+
+test('same title with different ASINs is not enough to hide a product', () => {
+  const doc = page(card(A) + card(B, true));
+  for (const h of doc.querySelectorAll('h2')) h.textContent = 'Identical title';
+  NSP.reconcile(doc);
+  assert.equal(hidden(doc).length, 0);
+});
+
+test('Shop Haul stays hidden independently of sponsored deduplication', () => {
+  const doc = page(`<div><div cel_widget_id="MAIN-HAUL_ASIN_RECOMMENDATION-19">Shop Haul</div></div>` + card(B, true));
+  NSP.reconcile(doc);
+  assert.equal(hidden(doc).length, 1);
+  assert.match(hidden(doc)[0].textContent, /Shop Haul/);
+  assert.match(NSP.buildCss(), /MAIN-HAUL_ASIN_RECOMMENDATION-/);
+  assert.ok(!NSP.buildCss().includes('#search .AdHolder'));
+});
+
+test('sponsorship detected without AdHolder, and ordinary page text preserved', () => {
+  const doc = page(card(A) + `<div data-component-type="s-search-result" data-asin="${A}"><h2 aria-label="Sponsored Ad - Product">Product</h2></div>` + '<div><h2>Sponsored by Nobody: A Novel</h2></div>');
+  NSP.reconcile(doc);
+  assert.equal(hidden(doc).length, 1);
+  assert.equal(NSP.isSponsoredRow(doc.querySelector('.s-main-slot').lastElementChild), false);
 });

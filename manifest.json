@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Amazon Results No Sponsored",
   "short_name": "No Sponsored",
-  "version": "1.0.1",
-  "description": "Hides sponsored products, carousels, banners, and video ads from Amazon search results.",
+  "version": "1.0.2",
+  "description": "Hides sponsored product duplicates while keeping unique sponsored results and their labels.",
   "browser_specific_settings": {
     "gecko": {
       "id": "amazon-results-no-sponsored@acypher.com",
