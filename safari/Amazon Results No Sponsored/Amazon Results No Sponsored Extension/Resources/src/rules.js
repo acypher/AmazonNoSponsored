@@ -12,7 +12,11 @@
   const BOUNDARY = '.a-carousel-card, [role="listitem"], li, [data-asin]:not([data-asin=""])';
   function buildCss() {
     // Product decisions require the organic results; never blanket-hide ad markers.
-    return `[data-nsp-hidden], ${ROW}:has(${HAUL}) {\n  display: none !important;\n}\n`;
+    return `[data-nsp-hidden], ${ROW}:has(${HAUL}) {\n  display: none !important;\n}\n` +
+      // A separate cosmetic blocker may hide every AdHolder. Restore only the rows
+      // we retained, leaving size exclusions and Amazon's responsive variants alone.
+      '#search .AdHolder[data-nsp-retained]:not([data-nsp-hidden]):not(.cpc-size-excluded)' +
+      ':not([class*="s-p2z-hide-at-"]) {\n  display: revert !important;\n}\n';
   }
   function hasSponsoredText(el) {
     return [...el.querySelectorAll('span, a, div, p, h2, h3, h4')].some(e =>
