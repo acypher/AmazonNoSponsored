@@ -3,7 +3,7 @@
 - App name: Amazon Results No Sponsored
 - Safari extension name: Amazon Results No Sponsored
 - Platform: macOS only
-- Version: 1.0.0
+- Version: 1.0.4
 - Primary language: English (United States)
 - Bundle ID: `com.acypher.AmazonResultsNoSponsored`
 - SKU: `AmazonResultsNoSponsoredMac`
