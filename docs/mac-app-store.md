@@ -21,14 +21,16 @@
 
 ## Description
 
-See Amazon.com search results without sponsored placements. This Safari extension hides sponsored product cards, carousels, video ads, brand banners, and other marked sponsored sections on Amazon.com search result pages.
+See Amazon.com search results without duplicate sponsored placements. This Safari extension hides a sponsored result only when the same product (matched by its Amazon product ID) also appears as a regular result on the page. Sponsored products that appear nowhere else stay visible with their Sponsored label.
 
-It works with Amazon's usual sort options and with other extensions that reorder the results. Sponsored items are hidden in the page while organic products remain visible.
+Sponsored carousels and sections are checked product by product: duplicate entries are hidden, and a whole section is hidden only when every entry in it also appears as a regular result. Shop Haul promotional sections are also hidden.
 
-The extension runs only on Amazon.com search result pages. It has no account, analytics, or data collection. If Amazon changes how it labels sponsored placements, some ads may reappear until the extension is updated.
+It works with Amazon's usual sort options and with other extensions that reorder the results. Items are hidden in the page while regular results remain visible.
+
+The extension runs only on Amazon.com search result pages. It has no account, analytics, or data collection. If Amazon changes how it labels sponsored placements or identifies products, some duplicates may reappear until the extension is updated.
 
 Independent extension; not affiliated with Amazon.
 
 ## App Review notes
 
-Open the app and use its button to open Safari Extensions settings. Enable “Amazon Results No Sponsored” and allow it on Amazon.com. Search Amazon.com for coffee beans. Sponsored product cards and banners will be hidden; ordinary results remain visible. No login or test account is required to use the extension.
+Open the app and use its button to open Safari Extensions settings. Enable “Amazon Results No Sponsored” and allow it on Amazon.com. Search Amazon.com for coffee beans. Sponsored product cards that duplicate a regular result on the page will be hidden; sponsored products that appear nowhere else stay visible with their Sponsored label, and ordinary results remain visible. No login or test account is required to use the extension.

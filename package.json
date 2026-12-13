@@ -1,6 +1,6 @@
 {
   "name": "amazon-no-sponsored",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "private": true,
   "description": "Chrome extension: hide sponsored listings on Amazon search results.",
   "scripts": { "test": "node --test tests/*.test.js" },
