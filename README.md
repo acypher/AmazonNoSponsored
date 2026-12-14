@@ -35,3 +35,11 @@ Run `npm install` and `npm test`.
 - [Store description](docs/description.md)
 - [Privacy policy](docs/privacy.md)
 - [Support](docs/support.md)
+
+## Firefox retirement (1.0.6)
+
+`retire/` is the final Firefox version. It opens a notice recommending Adblock Plus,
+then removes itself when the notice tab is closed, "Remove now" is clicked, or at the
+next browser start. Build it with `scripts/build-firefox-retirement.sh`, which writes
+`dist/amazon-no-sponsored-1.0.6-firefox.zip`. The Chrome and Safari builds are also
+numbered 1.0.6 but are unchanged from 1.0.5 and do not retire themselves.
