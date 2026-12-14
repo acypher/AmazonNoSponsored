@@ -89,7 +89,7 @@ test('Shop Haul stays hidden independently of sponsored deduplication', () => {
   assert.equal(hidden(doc).length, 1);
   assert.match(hidden(doc)[0].textContent, /Shop Haul/);
   assert.match(NSP.buildCss(), /MAIN-HAUL_ASIN_RECOMMENDATION-/);
-  assert.ok(NSP.buildCss().includes('.AdHolder[data-nsp-retained]:not([data-nsp-hidden]):not(.cpc-size-excluded)'));
+  assert.ok(!NSP.buildCss().includes('#search .AdHolder'));
 });
 
 test('sponsorship detected without AdHolder, and ordinary page text preserved', () => {
@@ -99,17 +99,10 @@ test('sponsorship detected without AdHolder, and ordinary page text preserved', 
   assert.equal(NSP.isSponsoredRow(doc.querySelector('.s-main-slot').lastElementChild), false);
 });
 
-
-test('blanket cosmetic ad hiding is overridden only for retained, unfiltered rows', () => {
+test('retained sponsored rows are never forced visible over other ad blockers', () => {
   const doc = page(card(A) + card(A, true) + card(B, true));
   NSP.reconcile(doc);
-  const selector = '#search .AdHolder[data-nsp-retained]:not([data-nsp-hidden]):not(.cpc-size-excluded):not([class*="s-p2z-hide-at-"])';
-  assert.ok(NSP.buildCss().includes(selector));
-  const unique = doc.querySelector('[data-nsp-retained]');
-  assert.deepEqual([...doc.querySelectorAll(selector)], [unique]);
-  unique.classList.add('cpc-size-excluded');
-  assert.equal(doc.querySelectorAll(selector).length, 0);
-  unique.classList.remove('cpc-size-excluded');
-  unique.classList.add('s-p2z-hide-at-3x');
-  assert.equal(doc.querySelectorAll(selector).length, 0);
+  assert.ok(doc.querySelector('[data-nsp-retained]'));
+  assert.ok(!NSP.buildCss().includes('data-nsp-retained'));
+  assert.ok(!/display:\s*revert/.test(NSP.buildCss()));
 });
